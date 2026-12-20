@@ -2,6 +2,8 @@ package com.jarvis.agent
 
 import android.net.Uri
 import android.os.Bundle
+import android.os.StatFs
+import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -62,13 +64,53 @@ fun JarvisScreen(brain: Brain, agent: Agent) {
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
-        busy = true; status = "Copying model... this takes a few minutes, keep the app open"
+        busy = true; status = "Copying model... keep the app open and the screen on"
         scope.launch {
-            val ok = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.openInputStream(uri)!!.use { ins ->
-                        brain.modelFile().outputStream().use { out -> ins.copyTo(out, 1 shl 20) }
+            val ok = runCatching {
+                withContext(Dispatchers.IO) {
+                    val resolver = context.contentResolver
+                    var total = -1L
+                    resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
+                        if (c.moveToFirst() && !c.isNull(0)) total = c.getLong(0)
                     }
+                    val dest = brain.modelFile()
+                    // Copy to a .part file first: a wrong/partial pick or an interrupted
+                    // copy must never destroy a model that already works.
+                    val part = java.io.File(dest.parentFile, dest.name + ".part")
+                    if (total > 0) {
+                        val free = StatFs(dest.parentFile!!.absolutePath).availableBytes
+                        require(free > total + 200_000_000L) {
+                            "Not enough free space: need about ${(total + 200_000_000L) / 1_000_000_000.0} GB free"
+                        }
+                    }
+                    var copied = 0L
+                    var lastReport = 0L
+                    resolver.openInputStream(uri)!!.use { ins ->
+                        part.outputStream().use { out ->
+                            val buf = ByteArray(1 shl 20)
+                            while (true) {
+                                val n = ins.read(buf)
+                                if (n < 0) break
+                                out.write(buf, 0, n)
+                                copied += n
+                                if (copied - lastReport > 128_000_000L) {
+                                    lastReport = copied
+                                    val pct = if (total > 0) " ${copied * 100 / total}%" else ""
+                                    withContext(Dispatchers.Main) {
+                                        status = "Copying model...$pct (${copied / 1_000_000} MB) — keep the app open"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    // Gemma 4 E2B is ~2.6 GB, E4B ~3.7 GB. Anything far smaller is the
+                    // wrong file or a partial download.
+                    if (copied < 1_000_000_000L) {
+                        part.delete()
+                        error("That file is only ${copied / 1_000_000} MB — pick the .litertlm model (about 2.6 GB)")
+                    }
+                    if (dest.exists()) dest.delete()
+                    check(part.renameTo(dest)) { "Could not move the copied model into place" }
                 }
             }
             if (ok.isSuccess) loadModel() else { status = "Copy failed: ${ok.exceptionOrNull()?.message}"; busy = false }

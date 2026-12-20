@@ -44,8 +44,22 @@ class Brain(private val context: Context) {
         return e
     }
 
-    /** Blocking: run off the main thread. Fresh conversation per call (stateless for Milestone 1). */
-    fun generate(system: String, user: String): String {
+    /**
+     * Blocking: run off the main thread. Fresh conversation per call (stateless for Milestone 1).
+     * GPU can initialise fine and still fail at generation time (driver/OpenCL quirks);
+     * if that happens, reload on CPU and retry once instead of erroring every command.
+     */
+    fun generate(system: String, user: String): String =
+        try {
+            generateOnce(system, user)
+        } catch (t: Throwable) {
+            if (backendUsed != "GPU") throw t
+            close()
+            engine = init(modelFile(), Backend.CPU()).also { backendUsed = "CPU" }
+            generateOnce(system, user)
+        }
+
+    private fun generateOnce(system: String, user: String): String {
         val eng = engine ?: error("Model not loaded")
         val config = ConversationConfig(
             systemInstruction = Contents.of(system),

@@ -11,8 +11,27 @@ android {
         applicationId = "com.jarvis.agent"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = "0.1"
+    }
+    signingConfigs {
+        create("stable") {
+            val ksPath = System.getenv("JARVIS_KEYSTORE_PATH")
+            if (!ksPath.isNullOrBlank()) {
+                storeFile = file(ksPath)
+                storeType = "PKCS12"
+                storePassword = System.getenv("JARVIS_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("JARVIS_KEY_ALIAS") ?: "jarvis"
+                keyPassword = System.getenv("JARVIS_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            if (!System.getenv("JARVIS_KEYSTORE_PATH").isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("stable")
+            }
+        }
     }
     buildFeatures { compose = true }
     compileOptions {

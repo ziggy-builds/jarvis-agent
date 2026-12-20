@@ -2,6 +2,7 @@ package com.jarvis.agent.tools
 
 import android.content.Context
 import android.content.Intent
+import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.provider.AlarmClock
 import org.json.JSONObject
@@ -45,7 +46,11 @@ class FlashlightTool(private val ctx: Context) : Tool {
     override val spec = """flashlight {"on":true|false}"""
     override fun run(args: JSONObject): String {
         val cm = ctx.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-        val id = cm.cameraIdList.firstOrNull() ?: return "No flashlight"
+        // First camera in the list is not guaranteed to have a flash unit.
+        val id = cm.cameraIdList.firstOrNull { camId ->
+            cm.getCameraCharacteristics(camId)
+                .get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        } ?: return "No flashlight"
         val on = args.optBoolean("on", true)
         cm.setTorchMode(id, on)
         return if (on) "Flashlight on" else "Flashlight off"

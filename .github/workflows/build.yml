@@ -20,7 +20,15 @@ jobs:
         with:
           gradle-version: 8.13
 
+      - name: Restore signing keystore
+        run: echo "${{ secrets.JARVIS_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/jarvis.keystore"
+
       - name: Build debug APK
+        env:
+          JARVIS_KEYSTORE_PATH: ${{ runner.temp }}/jarvis.keystore
+          JARVIS_KEYSTORE_PASSWORD: ${{ secrets.JARVIS_KEYSTORE_PASSWORD }}
+          JARVIS_KEY_ALIAS: jarvis
+          VERSION_CODE: ${{ github.run_number }}
         run: |
           set -o pipefail
           gradle :app:assembleDebug --no-daemon 2>&1 | tee build.log
