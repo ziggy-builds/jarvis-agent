@@ -25,14 +25,10 @@ class Agent(private val brain: Brain, private val registry: ToolRegistry) {
         appendLine("""User: how are you -> {"tool":"reply","args":{"text":"Doing well, how can I help?"}}""")
     }
 
-    /** Gemma chat format. If you switch models, adjust the turn markers. */
-    private fun buildPrompt(user: String) =
-        "<start_of_turn>user\n${systemPrompt()}\nUser: $user<end_of_turn>\n<start_of_turn>model\n"
-
     data class Outcome(val raw: String, val result: String)
 
     fun handle(userText: String): Outcome {
-        val raw = brain.generate(buildPrompt(userText))
+        val raw = brain.generate(systemPrompt(), userText)
         val json = extractJson(raw) ?: return Outcome(raw, "Couldn't parse a command from the model output.")
         return try {
             val name = json.getString("tool")

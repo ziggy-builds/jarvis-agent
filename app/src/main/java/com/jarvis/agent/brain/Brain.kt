@@ -1,44 +1,60 @@
 package com.jarvis.agent.brain
 
 import android.content.Context
-import com.google.mediapipe.tasks.genai.llminference.LlmInference
+import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.Contents
+import com.google.ai.edge.litertlm.ConversationConfig
+import com.google.ai.edge.litertlm.Engine
+import com.google.ai.edge.litertlm.EngineConfig
+import com.google.ai.edge.litertlm.SamplerConfig
 import java.io.File
 
 /**
- * Wraps the on-device LLM. Tries the GPU first, falls back to CPU.
- * Model file: push it to  /sdcard/Android/data/com.jarvis.agent/files/model.task
+ * Wraps the on-device LLM (LiteRT-LM + Gemma 4). Tries GPU first, falls back to CPU.
+ * Model file lives in the app's own storage: <externalFilesDir>/model.litertlm
+ * (use the in-app "Import model" button to put it there).
  */
 class Brain(private val context: Context) {
 
-    private var llm: LlmInference? = null
+    private var engine: Engine? = null
     var backendUsed: String = "none"; private set
 
     fun modelFile(): File = File(context.getExternalFilesDir(null), MODEL_NAME)
 
     fun load(): Result<Unit> = runCatching {
+        close()
         val file = modelFile()
-        require(file.exists()) { "Model not found at ${file.absolutePath}" }
-        llm = try {
-            create(file, LlmInference.Backend.GPU).also { backendUsed = "GPU" }
+        require(file.exists()) { "No model yet. Tap 'Import model' and pick the .litertlm file." }
+        engine = try {
+            init(file, Backend.GPU()).also { backendUsed = "GPU" }
         } catch (e: Throwable) {
-            create(file, LlmInference.Backend.CPU).also { backendUsed = "CPU" }
+            init(file, Backend.CPU()).also { backendUsed = "CPU" }
         }
     }
 
-    private fun create(file: File, backend: LlmInference.Backend): LlmInference {
-        val options = LlmInference.LlmInferenceOptions.builder()
-            .setModelPath(file.absolutePath)
-            .setMaxTokens(1024)
-            .setPreferredBackend(backend)
-            .build()
-        return LlmInference.createFromOptions(context, options)
+    private fun init(file: File, backend: Backend): Engine {
+        val e = Engine(
+            EngineConfig(
+                modelPath = file.absolutePath,
+                backend = backend,
+                cacheDir = context.cacheDir.path
+            )
+        )
+        try { e.initialize() } catch (t: Throwable) { e.close(); throw t }
+        return e
     }
 
-    /** Blocking call: run it off the main thread. */
-    fun generate(prompt: String): String =
-        (llm ?: error("Model not loaded")).generateResponse(prompt)
+    /** Blocking: run off the main thread. Fresh conversation per call (stateless for Milestone 1). */
+    fun generate(system: String, user: String): String {
+        val eng = engine ?: error("Model not loaded")
+        val config = ConversationConfig(
+            systemInstruction = Contents.of(system),
+            samplerConfig = SamplerConfig(topK = 10, topP = 0.95, temperature = 0.2)
+        )
+        return eng.createConversation(config).use { it.sendMessage(user).toString() }
+    }
 
-    fun close() { llm?.close(); llm = null }
+    fun close() { engine?.close(); engine = null }
 
-    companion object { const val MODEL_NAME = "model.task" }
+    companion object { const val MODEL_NAME = "model.litertlm" }
 }

@@ -29,6 +29,6 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.2")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
-    // On-device LLM (GPU). Bump to the latest version if a newer one exists.
-    implementation("com.google.mediapipe:tasks-genai:0.10.24")
+    // On-device LLM runtime for Gemma 4 (.litertlm models)
+    implementation("com.google.ai.edge.litertlm:litertlm-android:latest.release")
 }

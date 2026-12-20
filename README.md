@@ -3,18 +3,14 @@
 Typed command -> on-device Gemma -> JSON tool call -> alarm / open app / flashlight.
 
 ## Setup
-1. Open this folder in Android Studio (it will sync Gradle and create the wrapper).
-2. Download a Gemma 4 E2B (or E4B) MediaPipe/LiteRT-LM `.task` model from Hugging Face (litert-community)
-   and name it `model.task`.
-3. Install the app once (Run), then push the model:
-   adb push model.task /sdcard/Android/data/com.jarvis.agent/files/model.task
-4. Launch the app. Status should read "Ready (GPU)". Try: "wake me at 6:45", "open youtube", "flashlight on".
+1. Build the APK (GitHub Actions, see below) and install it.
+2. Download `gemma-4-E2B-it.litertlm` (about 2.6 GB) from Hugging Face: litert-community/gemma-4-E2B-it-litert-lm
+   (accept the Gemma license if asked). E4B (`gemma-4-E4B-it.litertlm`, ~3.7 GB) is the smarter option.
+3. Open the app, tap **Import model**, and pick the downloaded file. Wait for the copy, then status shows "Ready (GPU)".
+4. Try: "wake me at 6:45", "open youtube", "flashlight on".
 
 ## Notes
-- If GPU init fails it falls back to CPU automatically.
-- Bump `tasks-genai` in app/build.gradle.kts to the latest version. Newer Gemma 4 builds may need it,
-  and may ship as `.litertlm` (point MODEL_NAME in Brain.kt at the right file).
-- Prompt uses Gemma turn markers (Agent.buildPrompt). Adjust if your model's template differs.
+- Runtime is LiteRT-LM (Kotlin API). GPU init falls back to CPU automatically.
 - Add tools: implement `Tool`, register in `ToolRegistry`.
 
 ## Next milestones
