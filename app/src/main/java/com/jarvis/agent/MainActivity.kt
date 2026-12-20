@@ -143,7 +143,7 @@ fun JarvisScreen(brain: Brain, agent: Agent) {
                     val out = withContext(Dispatchers.Default) {
                         runCatching { agent.handle(text) }
                     }
-                    out.onSuccess { log += "Jarvis: ${it.result}"; log += "(raw: ${it.raw.take(160)})" }
+                    out.onSuccess { log += "Jarvis: ${it.result}" }
                        .onFailure { log += "Error: ${it.message}" }
                     busy = false
                 }

@@ -3,6 +3,9 @@ package com.jarvis.agent.agent
 import com.jarvis.agent.brain.Brain
 import com.jarvis.agent.tools.ToolRegistry
 import org.json.JSONObject
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * The agent loop for Milestone 1:  text -> model -> JSON tool call -> run tool -> result.
@@ -13,6 +16,11 @@ class Agent(private val brain: Brain, private val registry: ToolRegistry) {
 
     private fun systemPrompt(): String = buildString {
         appendLine("You are Jarvis, an assistant running on the user's phone.")
+        // Fresh per message: date/time questions and relative alarms ("in 20 minutes",
+        // "tomorrow at 7") need the real clock, not the model's training cutoff.
+        val now = LocalDateTime.now()
+        val stamp = now.format(DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy 'at' h:mm a", Locale.US))
+        appendLine("Current date and time on the phone: $stamp. Use this for any date/time question and to work out relative times.")
         appendLine("Respond with ONLY one JSON object, no other text, no markdown.")
         appendLine("""Format: {"tool":"<name>","args":{...}}""")
         appendLine("Available tools:")
